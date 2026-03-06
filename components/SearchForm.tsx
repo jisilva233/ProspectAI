@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { BRAZILIAN_STATES } from "@/lib/constants";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { SearchParams } from "@/types";
 import { Search, MapPin, Target, Briefcase } from "lucide-react";
+
+const ICP_MAX = 500;
+const SERVICE_MAX = 500;
+const RATE_LIMIT_MS = 3000;
 
 interface SearchFormProps {
   onSearch: (params: SearchParams) => void;
@@ -18,10 +22,26 @@ export function SearchForm({ onSearch, isLoading }: SearchFormProps) {
   const [service, setService] = useState("");
   const [state, setState] = useState("SP");
   const [city, setCity] = useState("");
+  const [errors, setErrors] = useState<{ icp?: string; service?: string }>({});
+  const lastSubmitRef = useRef<number>(0);
+
+  const validate = () => {
+    const next: { icp?: string; service?: string } = {};
+    if (!icp.trim()) next.icp = "Descreva o perfil do cliente ideal.";
+    if (!service.trim()) next.service = "Descreva o serviço que você oferece.";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSearch({ icp, service, state, city });
+    if (!validate()) return;
+
+    const now = Date.now();
+    if (now - lastSubmitRef.current < RATE_LIMIT_MS) return;
+    lastSubmitRef.current = now;
+
+    onSearch({ icp: icp.trim(), service: service.trim(), state, city: city.trim() });
   };
 
   return (
@@ -35,19 +55,32 @@ export function SearchForm({ onSearch, isLoading }: SearchFormProps) {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <div className="space-y-2">
           <label className="text-sm font-medium text-slate-700 flex items-center gap-2">
             <Target className="w-4 h-4 text-blue-500" />
             Descreva seu ICP (Perfil de Cliente Ideal)
           </label>
           <Textarea
-            required
             value={icp}
-            onChange={(e) => setIcp(e.target.value)}
+            onChange={(e) => {
+              setIcp(e.target.value);
+              if (errors.icp) setErrors((prev) => ({ ...prev, icp: undefined }));
+            }}
             placeholder="Ex: Clínicas odontológicas com 3+ anos, faturamento médio, presença digital fraca"
-            className="resize-none"
+            className={`resize-none ${errors.icp ? "border-rose-400 focus-visible:ring-rose-400" : ""}`}
+            maxLength={ICP_MAX}
           />
+          <div className="flex justify-between items-center">
+            {errors.icp ? (
+              <p className="text-xs text-rose-500">{errors.icp}</p>
+            ) : (
+              <span />
+            )}
+            <span className="text-xs text-slate-400 ml-auto">
+              {icp.length}/{ICP_MAX}
+            </span>
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -56,12 +89,25 @@ export function SearchForm({ onSearch, isLoading }: SearchFormProps) {
             Qual serviço você oferece?
           </label>
           <Textarea
-            required
             value={service}
-            onChange={(e) => setService(e.target.value)}
+            onChange={(e) => {
+              setService(e.target.value);
+              if (errors.service) setErrors((prev) => ({ ...prev, service: undefined }));
+            }}
             placeholder="Ex: Sistemas de IA para automação de atendimento e agendamento via WhatsApp"
-            className="resize-none"
+            className={`resize-none ${errors.service ? "border-rose-400 focus-visible:ring-rose-400" : ""}`}
+            maxLength={SERVICE_MAX}
           />
+          <div className="flex justify-between items-center">
+            {errors.service ? (
+              <p className="text-xs text-rose-500">{errors.service}</p>
+            ) : (
+              <span />
+            )}
+            <span className="text-xs text-slate-400 ml-auto">
+              {service.length}/{SERVICE_MAX}
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -91,6 +137,7 @@ export function SearchForm({ onSearch, isLoading }: SearchFormProps) {
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="Ex: São Paulo"
+              maxLength={100}
             />
           </div>
         </div>

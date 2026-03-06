@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Lead } from "@/types";
 import { Button } from "./ui/button";
+import { LeadCardSkeleton } from "./LeadCardSkeleton";
 import {
   LayoutGrid,
   List,
@@ -16,12 +17,14 @@ import { cn } from "@/lib/utils";
 
 interface ResultsListProps {
   results: Lead[];
+  isLoading?: boolean;
   onSelectLead: (lead: Lead) => void;
   onBack: () => void;
 }
 
 export function ResultsList({
   results,
+  isLoading = false,
   onSelectLead,
   onBack,
 }: ResultsListProps) {
@@ -61,11 +64,12 @@ export function ResultsList({
             variant="ghost"
             onClick={onBack}
             className="mb-2 -ml-4 text-slate-500"
+            disabled={isLoading}
           >
             &larr; Nova Busca
           </Button>
           <h2 className="text-2xl font-bold text-slate-900">
-            {results.length} Leads Encontrados
+            {isLoading ? "Buscando leads..." : `${results.length} Leads Encontrados`}
           </h2>
         </div>
 
@@ -78,6 +82,7 @@ export function ResultsList({
                 ? "bg-slate-100 text-slate-900"
                 : "text-slate-500 hover:text-slate-900",
             )}
+            aria-label="Visualização em Cards"
             title="Visualização em Cards"
           >
             <LayoutGrid className="w-4 h-4" />
@@ -90,6 +95,7 @@ export function ResultsList({
                 ? "bg-slate-100 text-slate-900"
                 : "text-slate-500 hover:text-slate-900",
             )}
+            aria-label="Visualização em Tabela"
             title="Visualização em Tabela"
           >
             <List className="w-4 h-4" />
@@ -97,7 +103,30 @@ export function ResultsList({
         </div>
       </div>
 
-      {viewMode === "card" ? (
+      {/* Skeleton loading */}
+      {isLoading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <LeadCardSkeleton key={i} />
+          ))}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!isLoading && results.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-20 text-slate-500 space-y-3">
+          <p className="text-lg font-medium">Nenhum lead encontrado</p>
+          <p className="text-sm text-slate-400 text-center max-w-md">
+            Tente ajustar o ICP, o serviço ou a localização para obter mais resultados.
+          </p>
+          <Button variant="outline" onClick={onBack} className="mt-2">
+            Refinar busca
+          </Button>
+        </div>
+      )}
+
+      {/* Results */}
+      {!isLoading && results.length > 0 && viewMode === "card" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {results.map((lead) => (
             <div
@@ -114,6 +143,7 @@ export function ResultsList({
                       "px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap ml-3",
                       getScoreColor(lead.digitalPainScore),
                     )}
+                    title={getScoreLabel(lead.digitalPainScore)}
                   >
                     {lead.digitalPainScore} / 100
                   </div>
@@ -156,7 +186,9 @@ export function ResultsList({
             </div>
           ))}
         </div>
-      ) : (
+      )}
+
+      {!isLoading && results.length > 0 && viewMode === "table" && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
@@ -213,11 +245,12 @@ export function ResultsList({
                           href={`tel:${lead.nationalPhoneNumber}`}
                           className="text-slate-400 hover:text-blue-600"
                           title={lead.nationalPhoneNumber}
+                          aria-label={`Ligar para ${lead.name}`}
                         >
                           <Phone className="w-4 h-4" />
                         </a>
                       ) : (
-                        <Phone className="w-4 h-4 text-slate-200" />
+                        <Phone className="w-4 h-4 text-slate-200" aria-hidden />
                       )}
                       {lead.websiteUri ? (
                         <a
@@ -226,11 +259,12 @@ export function ResultsList({
                           rel="noopener noreferrer"
                           className="text-slate-400 hover:text-blue-600"
                           title="Website"
+                          aria-label={`Visitar website de ${lead.name}`}
                         >
                           <ExternalLink className="w-4 h-4" />
                         </a>
                       ) : (
-                        <ExternalLink className="w-4 h-4 text-slate-200" />
+                        <ExternalLink className="w-4 h-4 text-slate-200" aria-hidden />
                       )}
                     </div>
                   </td>
