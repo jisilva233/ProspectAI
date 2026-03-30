@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Lead } from "@/types";
 import { Button } from "./ui/button";
 import { LeadCardSkeleton } from "./LeadCardSkeleton";
@@ -28,15 +28,15 @@ export function ResultsList({
   onSelectLead,
   onBack,
 }: ResultsListProps) {
-  const [viewMode, setViewMode] = useState<"card" | "table">(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("prospectai-view-mode");
-      if (saved === "card" || saved === "table") {
-        return saved;
-      }
+  const [viewMode, setViewMode] = useState<"card" | "table">("card");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("prospectai-view-mode");
+    if (saved === "card" || saved === "table") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setViewMode(saved);
     }
-    return "card";
-  });
+  }, []);
 
   const toggleViewMode = (mode: "card" | "table") => {
     setViewMode(mode);

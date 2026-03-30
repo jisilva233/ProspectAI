@@ -5,7 +5,8 @@ import { SearchForm } from "@/components/SearchForm";
 import { ResultsList } from "@/components/ResultsList";
 import { LeadDetail } from "@/components/LeadDetail";
 import { Lead, SearchParams } from "@/types";
-import { Sparkles } from "lucide-react";
+import { Sparkles, LogOut } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function Home() {
   const [step, setStep] = useState<"search" | "results" | "detail">("search");
@@ -76,8 +77,22 @@ export default function Home() {
             </div>
             <span className="font-bold text-xl tracking-tight">ProspectAI</span>
           </div>
-          <div className="text-sm text-slate-400 hidden sm:block">
-            Prospecção Inteligente B2B
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-slate-400 hidden sm:block">
+              Prospecção Inteligente B2B
+            </div>
+            <button
+              onClick={async () => {
+                const supabase = createClient();
+                await supabase.auth.signOut();
+                window.location.href = "/login";
+              }}
+              className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors"
+              title="Sair"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Sair</span>
+            </button>
           </div>
         </div>
       </header>
