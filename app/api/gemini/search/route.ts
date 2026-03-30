@@ -1,8 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
-import { LeadsArraySchema } from "@/lib/schemas";
+import { LeadsArraySchema, SearchRequestSchema } from "@/lib/schemas";
+import { createClient } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const { allowed, remaining, retryAfterMs } = checkRateLimit(user.id, "search", 20);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Limite de buscas atingido. Tente novamente em breve." },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(Math.ceil(retryAfterMs / 1000)),
+          "X-RateLimit-Remaining": "0",
+        },
+      }
+    );
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -11,20 +33,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { icp: string; service: string; state: string; city: string };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
-  }
-
-  const { icp, service, state, city } = body;
-  if (!icp || !service || !state) {
+  const parsed = SearchRequestSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "Missing required fields: icp, service, state." },
+      { error: "Dados inválidos.", details: parsed.error.flatten().fieldErrors },
       { status: 400 }
     );
   }
+
+  const { icp, service, state, city } = parsed.data;
 
   const locationStr = city ? `${city}, ${state}, Brasil` : `${state}, Brasil`;
 

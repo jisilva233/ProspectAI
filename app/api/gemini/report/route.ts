@@ -1,7 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
+import { createClient } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { ReportRequestSchema } from "@/lib/schemas";
 
 export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const { allowed, remaining, retryAfterMs } = checkRateLimit(user.id, "report", 30);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Limite de relatórios atingido. Tente novamente em breve." },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(Math.ceil(retryAfterMs / 1000)),
+          "X-RateLimit-Remaining": "0",
+        },
+      }
+    );
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -10,32 +33,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: {
-    lead: {
-      name: string;
-      address: string;
-      rating: number;
-      userRatingCount: number;
-      websiteUri?: string;
-      nationalPhoneNumber?: string;
-      types?: string[];
-      reviews?: { rating: number; text?: { text?: string } }[];
-    };
-    service: string;
-  };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
-  }
-
-  const { lead, service } = body;
-  if (!lead || !service) {
+  const parsed = ReportRequestSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "Missing required fields: lead, service." },
+      { error: "Dados inválidos.", details: parsed.error.flatten().fieldErrors },
       { status: 400 }
     );
   }
+
+  const { lead, service } = parsed.data;
 
   const reportPrompt = `
     Você é um consultor de vendas B2B especialista em IA.
